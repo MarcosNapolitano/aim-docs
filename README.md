@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Guía de estilos de código — Editor colaborativo
 
-## Getting Started
+## Estructura de carpetas (Etapa 1)
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+collab-editor/
+├── src/
+│   ├── app/                    # Next.js App Router
+│   │   ├── layout.tsx
+│   │   ├── page.tsx
+│   │   └── globals.css
+│   ├── components/
+│   │   ├── editor/
+│   │   │   ├── Editor.tsx
+│   │   │   ├── Toolbar.tsx
+│   │   │   └── ToolbarButton.tsx
+│   │   └── ui/                 # componentes genéricos reutilizables
+│   ├── hooks/
+│   │   └── useEditorStorage.ts
+│   ├── lib/
+│   │   └── editor-config.ts    # config de extensiones de Tiptap
+│   └── types/
+│       └── editor.ts
+├── .eslintrc.json
+├── .prettierrc
+├── tsconfig.json
+└── package.json
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Convenciones de nombres
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Tipo                  | Convencion                    | Ejemplo                           |
+| :---------------------| :-----------------------------| :---------------------------------|
+| Components            | PascalCase                    | `Toolbar.tsx`, `EditorCanvas.tsx` |
+| Hooks                 | camelCase con prefijo `use`   | `useEditorStorage.ts`             |
+| Funciones/Variables   | camelCase                     | `getDocumentContent()`            |
+| Tipos/Interfaces      | PascalCase con prefijo descr. | `EditorState`, `DocumentPayLoad`  |
+| Global Consts         | UPPER_SNAKE_CASE              | `STORAGE_KEY`                     |
+| No-Components         | kebab-case                    | `editor-config.ts`                |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## TypeScript
 
-## Learn More
+* strict: true en tsconfig.json desde el día 1 (no lo postergues, después duele más)
+* Evita any; si no sabes el tipo todavía, usa unknown y refina
+* Define tipos explícitos para props de componentes, incluso si parecen obvios
+* Prefiere type para props/uniones simples, interface para objetos que pueden extenderse
 
-To learn more about Next.js, take a look at the following resources:
+```typescript
+// types/editor.ts
+export interface DocumentContent {
+  id: string;
+  title: string;
+  content: string; // HTML serializado de Tiptap
+  updatedAt: string;
+}
+type ToolbarAction = 'bold' | 'italic' | 'heading' | 'bulletList';
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## ESLint + Prettier
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`.eslintrc.json` mínimo razonable:
+```json
+{
+  "extends": ["next/core-web-vitals", "next/typescript"],
+  "rules": {
+    "no-unused-vars": "warn",
+    "@typescript-eslint/no-explicit-any": "warn"
+  }
+}
+```
+`.prettierrc`:
+```json
+{
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "trailingComma": "es5",
+  "printWidth": 80
+}
+```
 
-## Deploy on Vercel
+## Componentes React
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+* Un componente por archivo
+* Componentes funcionales con function, no const Component = () => (más fácil de leer en stack traces)
+* Props desestructuradas en la firma, no dentro del cuerpo
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```typescript
+interface ToolbarButtonProps {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}
+
+export function ToolbarButton({ active, onClick, label }: ToolbarButtonProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={active ? 'toolbar-btn--active' : 'toolbar-btn'}
+    >
+      {label}
+    </button>
+  );
+}
+```
+
+## Estilos (dark mode por defecto)
+
+Usaremos Tailwind. Define la paleta en globals.css con variables CSS para no hardcodear colores por todo el código:
+```css
+:root {
+  --bg-primary: #1a1a1a;
+  --bg-secondary: #242424;
+  --text-primary: #e4e4e7;
+  --text-secondary: #a1a1aa;
+  --accent: #6366f1;
+  --border: #3f3f46;
+}
+```
+
+Convención: nunca usar colores hex directos en componentes — siempre clases de Tailwind mapeadas a estas variables (`bg-zinc-900`, `text-zinc-200`, etc.) o las variables CSS directamente.
+
+## Commits (si usas git, que deberías)
+
+Conventional commits, simple:
+```git
+feat: agregar toolbar básica al editor
+fix: corregir guardado en localStorage
+refactor: extraer lógica de extensiones a editor-config
+```
